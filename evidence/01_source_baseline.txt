@@ -1,0 +1,46 @@
+        postgres_version         
+---------------------------------
+ 16.15 (Debian 16.15-1.pgdg13+2)
+(1 row)
+
+     tab      |       col       | contract_status 
+--------------+-----------------+-----------------
+ applicants   | applicant_id    | MATCH
+ applicants   | applied_on      | MATCH
+ applicants   | applied_program | MATCH
+ applicants   | confirmed_on    | MATCH
+ applicants   | enrolled_on     | MATCH
+ applicants   | exam_on         | MATCH
+ applicants   | exam_score      | MATCH
+ applicants   | feeder_school   | MATCH
+ applicants   | full_name       | MATCH
+ applicants   | intake_year     | MATCH
+ applicants   | result          | MATCH
+ applicants   | result_on       | MATCH
+ applicants   | student_id      | MATCH
+ applicants   | updated_at      | MATCH
+ scholarships | academic_term   | MATCH
+ scholarships | grant_percent   | MATCH
+ scholarships | grant_type      | MATCH
+ scholarships | scholarship_id  | MATCH
+ scholarships | status          | MATCH
+ scholarships | student_id      | MATCH
+ scholarships | updated_at      | MATCH
+(21 rows)
+
+     feed     | raw_rows | distinct_raw_rows | exact_extra_copies 
+--------------+----------+-------------------+--------------------
+ applicants   |      638 |               624 |                 14
+ scholarships |      173 |               173 |                  0
+(2 rows)
+
+       newest        | fresh_at_initial_load 
+---------------------+-----------------------
+ 2026-06-06 17:33:37 | t
+(1 row)
+
+ applicant_id |  exam_on   | result | result_on |     updated_at      
+--------------+------------+--------+-----------+---------------------
+ AP20260035   | 2026-05-29 |        |           | 2026-05-29 14:55:08
+(1 row)
+

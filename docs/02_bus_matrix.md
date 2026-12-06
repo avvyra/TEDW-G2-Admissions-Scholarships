@@ -9,7 +9,8 @@ every dimension your fact table uses, and add your own dimensions in the last co
 | Grading (Grades) | | | | | | | | | |
 | Billing and payments (Student Accounts) | | | | | | | | | |
 | LMS activity (LMS) | | | | | | | | | |
-| Admissions and scholarships (Admissions) | | | | | | | | | |
+| Admissions: application progression | fct_application | X (5 roles) | | X (on enrollment) | X (applied program) | X (via applied program) | | | dim_applicant_profile, dim_feeder_school (via profile) |
+| Admissions: scholarship standing | fct_scholarship | | X | X (as of term start) | | | | | |
 | Facility use (Library) | | | | | | | | | |
 | Retail sales (Campus Store case study) | fct_sales | X | X | | | | | | dim_branch, dim_product, dim_customer |
 
