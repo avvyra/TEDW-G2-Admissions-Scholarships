@@ -17,7 +17,7 @@ It is not real student data.
 | The class standards every group follows | `docs/01_team_contract.md` |
 | The bus matrix to fill in your row | `docs/02_bus_matrix.md` |
 | What to put in your PDF, criterion by criterion | `docs/03_evidence_checklist.md` |
-| How to start a dashboard tool (the dashboard is optional) | `docs/04_dashboard_quick_start.md` |
+| Optional dashboard tool guidance (no dashboard is included) | `docs/04_dashboard_quick_start.md` |
 | Templates | `docs/05_lineage_template.md`, `docs/06_runbook_template.md`, `docs/07_peer_evaluation_form.md` |
 | The words used in the project, in plain terms | `docs/08_glossary.md` |
 
