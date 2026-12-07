@@ -119,4 +119,63 @@ Your teacher has the expected counts for each step and will compare.
 The CSV files hold the same rows as the SQL files. Use them if your group loads with dbt or Python.
 An empty value in a CSV arrives as `NULL` in the database.
 
+## Query Analyst build
+
+From the repository root, after the initial fact load succeeds, create the governed
+metric view and run the analytical questions:
+
+```powershell
+psql -P pager=off -d tedw -f sql\query\02_governed_metric.sql
+psql -P pager=off -d tedw -f sql\query\01_business_questions.sql
+psql -P pager=off -d tedw -f sql\query\03_governed_metric_examples.sql
+```
+
+The accepted-application count is governed by
+`mart.v_governed_accepted_applications`. It is defined once in that view and reused
+by all metric queries. Q1 uses `ROLLUP` and Q4 uses `DENSE_RANK` as a window function.
+
+## Incremental change-batch load
+
+Write down the applicants watermark before running file 02:
+
+```powershell
+psql -P pager=off -d tedw -c "SELECT feed_name, watermark_after FROM audit.etl_batch_log WHERE feed_name='applicants' ORDER BY batch_id DESC LIMIT 1;"
+psql -P pager=off -d tedw -f source\02_admissions_changes.sql
+psql -P pager=off -d tedw -f sql\etl\01_staging.sql
+psql -P pager=off -d tedw -f sql\etl\02_deduplicate.sql
+psql -P pager=off -d tedw -f sql\etl\04_clean_applicants.sql
+psql -P pager=off -d tedw -f sql\etl\05_clean_scholarships.sql
+psql -P pager=off -d tedw -f sql\etl\06_build_local_dimensions.sql
+psql -P pager=off -d tedw -f sql\etl\07_profile_fact_lookups.sql
+psql -P pager=off -d tedw -f sql\etl\09_load_incremental.sql
+```
+
+To rerun the complete load safely, reset the source from file 01 and repeat the
+commands in the initial full-build section. Record totals before and after; reruns
+must leave the fact counts unchanged.
+
+## Schema-change and security checks
+
+```powershell
+psql -P pager=off -d tedw -f sql\steward\02_schema_drift_check.sql
+psql -P pager=off -d tedw -f sql\steward\03_row_level_security.sql
+psql -P pager=off -d tedw -c "SET ROLE college_dean_ccs; SELECT count(*) FROM mart.fct_application;"
+psql -P pager=off -d tedw -c "RESET ROLE; SELECT count(*) FROM mart.fct_application;"
+```
+
+The schema-drift query compares `src` and `stg` columns to the table contract so a
+new or missing source column is visible during the presentation-day schema change.
+
+## Fresh-laptop reset
+
+```powershell
+dropdb --if-exists tedw
+createdb tedw
+psql -P pager=off -d tedw -f shared\01_shared_dimensions.sql
+psql -P pager=off -d tedw -f source\01_admissions_source.sql
+# Run sql/etl/00_audit_log.sql through sql/etl/08_load_initial_facts.sql in numeric order.
+# Run sql/query/02_governed_metric.sql, sql/query/01_business_questions.sql,
+# and sql/query/03_governed_metric_examples.sql.
+```
+
 
