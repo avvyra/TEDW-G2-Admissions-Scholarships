@@ -30,7 +30,7 @@ erDiagram
     DIM_PROGRAM ||--o{ FCT_APPLICATION : applied_program_key
     DIM_STUDENT ||--o{ FCT_APPLICATION : student_key
     DIM_FEEDER_SCHOOL ||--o{ DIM_APPLICANT_PROFILE : feeder_school_key
-    DIM_APPLICANT_PROFILE ||--o{ FCT_APPLICATION : profile_key
+    DIM_APPLICANT_PROFILE ||--o{ FCT_APPLICATION : applicant_profile_key
     DIM_STUDENT ||--o{ FCT_SCHOLARSHIP : student_key
     DIM_TERM ||--o{ FCT_SCHOLARSHIP : term_key
     FCT_APPLICATION {
@@ -59,7 +59,7 @@ Resolve required references to **exactly one** row. Reject unresolved or ambiguo
 | Application `applied_program_key` | `upper(trim(applied_program))` to `shared.dim_program.program_code` case-insensitively; derive college from that program's `college_key` | Reject missing/unknown; do not use student's current program |
 | Application date keys | Parse `applied_on`, `exam_on`, `result_on`, `confirmed_on`, `enrolled_on` using profiled formats, then match each to `dim_date.full_date`. Return its actual `date_key`. | Require applied date; blank later milestones → NULL. Reject malformed/unmapped populated dates and result before exam. |
 | Application `student_key` | Trim and uppercase `student_id`; enrolled applicants must match `^S[0-9]{7}$` and one `dim_student` version on `enrolled_on` | Not enrolled and no ID → -1. Enrolled but missing/unmatched ID → reject. Flag ID without enrollment for review; do not infer enrollment. |
-| Application `profile_key` | Canonicalize `feeder_school` via reviewed alias map to `dim_feeder_school.feeder_school_key`; band the validated integer `exam_score`; find/create unique `(feeder_school_key, exam_score_band)` in `dim_applicant_profile` | Unknown school → reject pending mapping. Blank score → `NOT_YET_SCORED`; nonblank outside integer 1–100 → reject. Proposed descriptive bands: 1–59, 60–79, 80–100; not admissions thresholds. |
+| Application `applicant_profile_key` | Canonicalize `feeder_school` via reviewed alias map to `dim_feeder_school.feeder_school_key`; band the validated integer `exam_score`; find/create unique `(feeder_school_key, score_band)` in `dim_applicant_profile` | Unknown school → reject pending mapping. Blank score → `NOT_YET_SCORED`; nonblank outside integer 1–100 → reject. Proposed descriptive bands: 1–59, 60–79, 80–100; not admissions thresholds. |
 | Scholarship `term_key` | Map observed `academic_term` spellings explicitly to `dim_term.term_code`, then take `term_key` | Reject absent/unmapped term; -1 would conceal a missing grain component |
 | Scholarship `student_key` | Normalize and validate ID as above. Use `dim_term.start_date` as the agreed term reference day (design convention, not an award timestamp). Match the student version on that day. | Reject if term has no start date or match count is not one |
 
@@ -75,7 +75,7 @@ For both student lookups use `student_id = cleaned_id AND valid_from <= referenc
 | Shared student name; program/college labels; term/calendar descriptions | Consume supplied values as-is; no local versioning or writes | Shared dimension owner controls corrections; do not create competing keys |
 | Fact score, result and milestones | Update the existing snapshot (not dimension SCD attributes) | New milestones advance the same applicant |
 
-To extend the profile, add the new attribute to the dimension, define a value for previously unobserved data, and extend the combination uniqueness and ETL lookup together. Keep the same `profile_key` FK column on the fact. Evidence after loading: show actual profile rows and one applicant before and after CDC; do not substitute this diagram for that evidence.
+To extend the profile, add the new attribute to the dimension, define a value for previously unobserved data, and extend the combination uniqueness and ETL lookup together. Keep the same `applicant_profile_key` FK column on the fact. Evidence after loading: show actual profile rows and one applicant before and after CDC; do not substitute this diagram for that evidence.
 
 ## Analytical acceptance criteria
 

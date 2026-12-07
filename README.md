@@ -44,6 +44,22 @@ numbered files change it. Run each of them **once**, in order.
 **Rules for the shared dimensions.** Schema `shared` is the same for all six groups. Use its keys in your fact.
 Do not change its keys or codes. If you think something in it is wrong, tell your teacher.
 
+## ETL Engineer: initial full build
+
+Run these commands from the repository root, after completing the database and source setup above. This builds the initial mart from source file 01.
+
+```powershell
+psql -P pager=off -d tedw -f sql\etl\00_audit_log.sql
+psql -P pager=off -d tedw -f sql\etl\01_staging.sql
+psql -P pager=off -d tedw -f sql\etl\02_deduplicate.sql
+psql -P pager=off -d tedw -f sql\etl\03_profile_quality.sql
+psql -P pager=off -d tedw -f sql\etl\04_clean_applicants.sql
+psql -P pager=off -d tedw -f sql\etl\05_clean_scholarships.sql
+psql -P pager=off -d tedw -f sql\etl\06_build_local_dimensions.sql
+psql -P pager=off -d tedw -f sql\etl\07_profile_fact_lookups.sql
+psql -P pager=off -d tedw -f sql\etl\08_load_initial_facts.sql
+```
+
 ## What happens in the source, and when
 
 | File | What happened | You use it for |
@@ -102,3 +118,5 @@ Your teacher has the expected counts for each step and will compare.
 
 The CSV files hold the same rows as the SQL files. Use them if your group loads with dbt or Python.
 An empty value in a CSV arrives as `NULL` in the database.
+
+

@@ -1,0 +1,11 @@
+Query:
+SELECT applicant_id, application_key, student_key,
+       applied_date_key, exam_date_key, result_date_key,
+       confirmed_date_key, enrolled_date_key, updated_at
+FROM mart.fct_application
+WHERE applicant_id = 'AP20260035';
+
+ applicant_id | application_key | student_key | applied_date_key | exam_date_key | result_date_key | confirmed_date_key | enrolled_date_key |     updated_at      
+--------------+-----------------+-------------+------------------+---------------+-----------------+--------------------+-------------------+---------------------
+ AP20260035   |             556 |          -1 |         20260511 |      20260529 |                 |                    |                   | 2026-05-29 14:55:08
+(1 row)
