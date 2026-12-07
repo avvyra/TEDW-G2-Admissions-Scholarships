@@ -79,14 +79,14 @@ CREATE TABLE shared.dim_section (
     UNIQUE (course_key, term_key, section_code)
 );
 
-COPY shared.dim_term (term_key, term_code, academic_year, term_name, start_date, end_date) FROM stdin WITH (FORMAT csv, NULL '');
+COPY shared.dim_term (term_key, term_code, academic_year, term_name, start_date, end_date) FROM stdin WITH (FORMAT text, DELIMITER ',', NULL '');
 -1,NONE,none,No term,,
 20251,2025-1,2025-2026,First Semester,2025-08-04,2025-12-13
 20252,2025-2,2025-2026,Second Semester,2026-01-12,2026-05-23
 20253,2025-3,2025-2026,Special Term,2026-06-01,2026-07-11
 \.
 
-COPY shared.dim_date (date_key, full_date, day_name, day_of_week, week_of_year, month_no, month_name, year_month, quarter_no, year_no, is_weekend, is_exam_week, term_key) FROM stdin WITH (FORMAT csv);
+COPY shared.dim_date (date_key, full_date, day_name, day_of_week, week_of_year, month_no, month_name, year_month, quarter_no, year_no, is_weekend, is_exam_week, term_key) FROM stdin WITH (FORMAT text, DELIMITER ',');
 20250101,2025-01-01,Wednesday,3,1,1,January,2025-01,1,2025,f,f,-1
 20250102,2025-01-02,Thursday,4,1,1,January,2025-01,1,2025,f,f,-1
 20250103,2025-01-03,Friday,5,1,1,January,2025-01,1,2025,f,f,-1
@@ -819,7 +819,7 @@ COPY shared.dim_date (date_key, full_date, day_name, day_of_week, week_of_year, 
 20261231,2026-12-31,Thursday,4,53,12,December,2026-12,4,2026,f,f,-1
 \.
 
-COPY shared.dim_college (college_key, college_code, college_name) FROM stdin WITH (FORMAT csv);
+COPY shared.dim_college (college_key, college_code, college_name) FROM stdin WITH (FORMAT text, DELIMITER ',');
 1,CCS,College of Computer Studies
 2,CoE,College of Engineering
 3,CBA,College of Business Administration
@@ -827,7 +827,7 @@ COPY shared.dim_college (college_key, college_code, college_name) FROM stdin WIT
 5,CoS,College of Science
 \.
 
-COPY shared.dim_program (program_key, program_code, program_name, college_key) FROM stdin WITH (FORMAT csv);
+COPY shared.dim_program (program_key, program_code, program_name, college_key) FROM stdin WITH (FORMAT text, DELIMITER ',');
 1,BSCS,BS Computer Science,1
 2,BSIT,BS Information Technology,1
 3,BSIS,BS Information Systems,1
@@ -842,7 +842,7 @@ COPY shared.dim_program (program_key, program_code, program_name, college_key) F
 12,BSMATH,BS Mathematics,5
 \.
 
-COPY shared.dim_student (student_key, student_id, full_name, program_key, year_level, valid_from, valid_to, is_current) FROM stdin WITH (FORMAT csv, NULL '');
+COPY shared.dim_student (student_key, student_id, full_name, program_key, year_level, valid_from, valid_to, is_current) FROM stdin WITH (FORMAT text, DELIMITER ',', NULL '');
 -1,UNKNOWN,Unknown student,,,1900-01-01,9999-12-31,t
 1,S2022101,Carlo Castillo,2,4,1900-01-01,9999-12-31,t
 2,S2022102,Katrina Robles,12,4,1900-01-01,9999-12-31,t
@@ -1291,7 +1291,7 @@ COPY shared.dim_student (student_key, student_id, full_name, program_key, year_l
 \.
 
 INSERT INTO shared.dim_course VALUES (-1, 'NONE', 'No course', 0, NULL);
-COPY shared.dim_course (course_key, course_code, course_title, units, college_key) FROM stdin WITH (FORMAT csv);
+COPY shared.dim_course (course_key, course_code, course_title, units, college_key) FROM stdin WITH (FORMAT text, DELIMITER ',');
 1,CS101,Introduction to Computing,3,1
 2,CS102,Computer Programming 1,3,1
 3,CS103,Computer Programming 2,3,1
@@ -1325,7 +1325,7 @@ COPY shared.dim_course (course_key, course_code, course_title, units, college_ke
 \.
 
 INSERT INTO shared.dim_section VALUES (-1, -1, -1, 'NONE', 0);
-COPY shared.dim_section (section_key, course_key, term_key, section_code, capacity) FROM stdin WITH (FORMAT csv);
+COPY shared.dim_section (section_key, course_key, term_key, section_code, capacity) FROM stdin WITH (FORMAT text, DELIMITER ',');
 1,15,20251,A,40
 2,15,20251,B,40
 3,16,20251,A,40

@@ -25,7 +25,7 @@ CREATE TABLE src.applicants (
     student_id text,
     updated_at text
 );
-COPY src.applicants (applicant_id, intake_year, full_name, feeder_school, applied_program, applied_on, exam_on, exam_score, result, result_on, confirmed_on, enrolled_on, student_id, updated_at) FROM stdin WITH (FORMAT csv);
+COPY src.applicants (applicant_id, intake_year, full_name, feeder_school, applied_program, applied_on, exam_on, exam_score, result, result_on, confirmed_on, enrolled_on, student_id, updated_at) FROM stdin WITH (FORMAT text, DELIMITER ',');
 AP20250174,2025,Adrian Tan,Mabini Science High School,BSA,2025-04-06,04/29/2025,52,REJECTED,2025-05-13,,,,2025-05-13 14:51:40
 AP20260183,2026,Erika Navarro,Colegio de Santa Clara,BSBIO,2026-04-19,2026-05-13,73,ACCEPTED,2026-05-27,2026-06-02,,,2026-06-02 17:56:20
 AP20250056,2025,Francis Soriano,San Roque Academy,BSBA,2025-02-09,2025-03-08,62,ACCEPTED,2025-03-22,2025-03-31,2025-07-25,S2025156,2025-07-25 10:00:42
@@ -676,7 +676,7 @@ CREATE TABLE src.scholarships (
     status text,
     updated_at text
 );
-COPY src.scholarships (scholarship_id, student_id, academic_term, grant_type, grant_percent, status, updated_at) FROM stdin WITH (FORMAT csv);
+COPY src.scholarships (scholarship_id, student_id, academic_term, grant_type, grant_percent, status, updated_at) FROM stdin WITH (FORMAT text, DELIMITER ',');
 SC500001,S2022106,2025-1,ACADEMIC,50,ACTIVE,2025-07-25 16:17:23
 SC500002,S2022106,2nd Semester 2025-2026,ACADEMIC,50,LOST,2026-01-08 13:16:48
 SC500003,S2022109,2025-1,ACADEMIC,50,ACTIVE,2025-07-25 13:51:59

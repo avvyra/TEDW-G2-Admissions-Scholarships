@@ -8,7 +8,7 @@ BEGIN;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM src.applicants WHERE updated_at >= '2026-06-08') THEN
   RAISE EXCEPTION 'This file was already applied. Run the 01 source file again to start over.'; END IF; END $$;
 
-COPY src.applicants (applicant_id, intake_year, full_name, feeder_school, applied_program, applied_on, exam_on, exam_score, result, result_on, confirmed_on, enrolled_on, student_id, updated_at) FROM stdin WITH (FORMAT csv);
+COPY src.applicants (applicant_id, intake_year, full_name, feeder_school, applied_program, applied_on, exam_on, exam_score, result, result_on, confirmed_on, enrolled_on, student_id, updated_at) FROM stdin WITH (FORMAT text, DELIMITER ',');
 AP20260271,2026,Jasmine Villanueva, Mabini Science High School,BSIT,2026-06-11,,,,,,,,2026-06-12 09:00:00
 AP20260272,2026,Juan Flores,Bagong Silang National High School,BSBIO,2026-06-08,,,,,,,,2026-06-12 09:05:00
 AP20260273,2026,Trisha Pascual,Liwanag Integrated School,BSA,2026-06-12,,,,,,,,2026-06-12 09:10:00
