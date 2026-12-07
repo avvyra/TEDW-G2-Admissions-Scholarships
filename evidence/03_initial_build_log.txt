@@ -1,0 +1,341 @@
+Initial build from merged commit 7a56ac0
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/00_audit_log.sql
+BEGIN
+CREATE TABLE
+COMMIT
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/01_staging.sql
+BEGIN
+psql:/tmp/tedw-initial-7a56ac0/01_staging.sql:7: NOTICE:  schema "stg" already exists, skipping
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+TRUNCATE TABLE
+INSERT 0 638
+INSERT 0 173
+COMMIT
+    source    | staged_rows 
+--------------+-------------
+ applicants   |         638
+ scholarships |         173
+(2 rows)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/02_deduplicate.sql
+psql:/tmp/tedw-initial-7a56ac0/02_deduplicate.sql:5: NOTICE:  schema "int" already exists, skipping
+CREATE SCHEMA
+CREATE VIEW
+ unique_applicant_rows 
+-----------------------
+                   624
+(1 row)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/03_profile_quality.sql
+ unknown_or_missing_program_rows 
+---------------------------------
+                               6
+(1 row)
+
+ invalid_score_rows 
+--------------------
+                  5
+(1 row)
+
+  field_name  | detected_format | rows 
+--------------+-----------------+------
+ applied_on   | D-Mon-YYYY      |   28
+ applied_on   | M/D/YYYY        |   30
+ applied_on   | YYYY-MM-DD      |  566
+ confirmed_on | blank           |  456
+ confirmed_on | D-Mon-YYYY      |    5
+ confirmed_on | M/D/YYYY        |    7
+ confirmed_on | YYYY-MM-DD      |  156
+ enrolled_on  | blank           |  504
+ enrolled_on  | D-Mon-YYYY      |    4
+ enrolled_on  | M/D/YYYY        |   10
+ enrolled_on  | YYYY-MM-DD      |  106
+ exam_on      | blank           |   73
+ exam_on      | D-Mon-YYYY      |   24
+ exam_on      | M/D/YYYY        |   28
+ exam_on      | YYYY-MM-DD      |  499
+ result_on    | blank           |  111
+ result_on    | D-Mon-YYYY      |   16
+ result_on    | M/D/YYYY        |   20
+ result_on    | YYYY-MM-DD      |  477
+(19 rows)
+
+ applicant_id |  exam_on   | exam_date  | result_on  | result_date 
+--------------+------------+------------+------------+-------------
+ AP20259001   | 2025-04-20 | 2025-04-20 | 2024-12-01 | 2024-12-01
+ AP20259002   | 01/20/2025 | 2025-01-20 | 2024-12-01 | 2024-12-01
+ AP20259003   | 2025-05-04 | 2025-05-04 | 2024-12-01 | 2024-12-01
+ AP20259004   | 2025-02-17 | 2025-02-17 | 2024-12-01 | 2024-12-01
+ AP20259005   | 2025-02-23 | 2025-02-23 | 2024-12-01 | 2024-12-01
+ AP20259006   | 2025-04-04 | 2025-04-04 | 2024-12-01 | 2024-12-01
+ AP20259007   | 05/17/2026 | 2026-05-17 | 2024-12-01 | 2024-12-01
+ AP20259008   | 2025-02-03 | 2025-02-03 | 2024-12-01 | 2024-12-01
+(8 rows)
+
+              raw_school               | value_length | applicant_rows 
+---------------------------------------+--------------+----------------
+ ' Amihan Montessori School'           |           25 |              4
+ 'Amihan Montessori School'            |           24 |             35
+ 'AMIHAN MONTESSORI SCHOOL'            |           24 |              2
+ ' Bagong Silang National High School' |           35 |              6
+ 'Bagong Silang National High School'  |           34 |             43
+ 'BAGONG SILANG NATIONAL HIGH SCHOOL'  |           34 |              2
+ 'Bagong Silang National HS'           |           25 |              2
+ ' Banahaw Valley School'              |           22 |              3
+ 'Banahaw Valley School'               |           21 |             44
+ 'BANAHAW VALLEY SCHOOL'               |           21 |              7
+ ' Colegio de Santa Clara'             |           23 |              1
+ 'Colegio de Santa Clara'              |           22 |             52
+ 'COLEGIO DE SANTA CLARA'              |           22 |              7
+ 'Dalisay Christian Acad.'             |           23 |              3
+ ' Dalisay Christian Academy'          |           26 |              3
+ 'Dalisay Christian Academy'           |           25 |             48
+ ' Kalayaan Technical High School'     |           31 |              2
+ 'Kalayaan Technical High School'      |           30 |             43
+ 'KALAYAAN TECHNICAL HIGH SCHOOL'      |           30 |              5
+ ' Liwanag Integrated School'          |           26 |              2
+ 'Liwanag Integrated School'           |           25 |             44
+ 'LIWANAG INTEGRATED SCHOOL'           |           25 |              4
+ ' Mabini Science High School'         |           27 |              2
+ 'Mabini Science High School'          |           26 |             41
+ 'MABINI SCIENCE HIGH SCHOOL'          |           26 |              5
+ 'Mabini Science HS'                   |           17 |              6
+ ' Makiling Preparatory School'        |           28 |              1
+ 'Makiling Preparatory School'         |           27 |             48
+ 'MAKILING PREPARATORY SCHOOL'         |           27 |              6
+ ' Rizal Heights Senior High'          |           26 |              1
+ 'Rizal Heights Senior High'           |           25 |             50
+ 'RIZAL HEIGHTS SENIOR HIGH'           |           25 |              1
+ 'San Roque Acad.'                     |           15 |              3
+ ' San Roque Academy'                  |           18 |              4
+ 'San Roque Academy'                   |           17 |             42
+ 'SAN ROQUE ACADEMY'                   |           17 |              3
+ ' Tala Learning Center'               |           21 |              5
+ 'Tala Learning Center'                |           20 |             41
+ 'TALA LEARNING CENTER'                |           20 |              3
+(39 rows)
+
+ raw_program | applicant_rows 
+-------------+----------------
+ 'ABC'       |              5
+ 'abcomm'    |              3
+ 'ABCOMM'    |             49
+ 'abels'     |              1
+ 'ABELS'     |             52
+ 'BSA'       |             45
+ 'bsba'      |              1
+ 'BSBA'      |             51
+ 'bsbio'     |              1
+ 'BSBIO'     |             44
+ 'BSCE'      |             50
+ 'bscs'      |              2
+ 'BSCS'      |             56
+ 'bsee'      |              1
+ 'BSEE'      |             48
+ 'BSIS'      |             45
+ 'bsit'      |              2
+ 'BSIT'      |             62
+ 'bsmath'    |              1
+ 'BSMATH'    |             49
+ 'bsme'      |              5
+ 'BSME'      |             50
+ NULL        |              1
+(23 rows)
+
+ exact_duplicate_copies | duplicate_groups 
+------------------------+------------------
+                      0 |                0
+(1 row)
+
+         raw_term         | rows 
+--------------------------+------
+ '1st Semester 2025-2026' |    3
+ '2025-1'                 |   77
+ '2025-2'                 |   73
+ '2025-2026 1st Sem'      |    2
+ '2025-2026 2nd Sem'      |    5
+ '2nd Semester 2025-2026' |    4
+ 'AY2025-26 S1'           |    5
+ 'AY2025-26 S2'           |    4
+(8 rows)
+
+ source | raw_student_id | rows 
+--------+----------------+------
+(0 rows)
+
+     feed     |  latest_updated_at  
+--------------+---------------------
+ applicants   | 2026-06-06 17:33:37
+ scholarships | 2026-01-08 17:56:28
+(2 rows)
+
+ applicant_id | distinct_rows 
+--------------+---------------
+(0 rows)
+
+ field_name  |  raw_value   | rows 
+-------------+--------------+------
+ intake_year | '2025'       |  348
+ intake_year | '2026'       |  276
+ result      | 'ACCEPTED'   |  260
+ result      | NULL         |  111
+ result      | 'REJECTED'   |  169
+ result      | 'WAITLISTED' |   84
+(6 rows)
+
+  field_name   |  raw_value  | rows 
+---------------+-------------+------
+ grant_percent | '30'        |   34
+ grant_percent | '50'        |  139
+ grant_type    | 'ACADEMIC'  |  117
+ grant_type    | 'ATHLETIC'  |   22
+ grant_type    | 'FINANCIAL' |   34
+ status        | 'ACTIVE'    |  162
+ status        | 'LOST'      |   11
+(7 rows)
+
+ student_id | term_code | rows | scholarship_ids 
+------------+-----------+------+-----------------
+(0 rows)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/04_clean_applicants.sql
+BEGIN
+CREATE SCHEMA
+psql:/tmp/tedw-initial-7a56ac0/04_clean_applicants.sql:8: NOTICE:  schema "int" already exists, skipping
+psql:/tmp/tedw-initial-7a56ac0/04_clean_applicants.sql:9: NOTICE:  schema "rej" already exists, skipping
+CREATE SCHEMA
+CREATE FUNCTION
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+CREATE TABLE
+TRUNCATE TABLE
+INSERT 0 19
+COMMIT
+ source_rows | loaded_rows | rejected_rows | duplicates_removed | difference 
+-------------+-------------+---------------+--------------------+------------
+         638 |         605 |            19 |                 14 |          0
+(1 row)
+
+           reason           | applicant_rows_touched 
+----------------------------+------------------------
+ INVALID_EXAM_SCORE         |                      5
+ RESULT_BEFORE_EXAM         |                      8
+ UNKNOWN_OR_MISSING_PROGRAM |                      6
+(3 rows)
+
+ applicant_id |       reasons        |                                                                                                                                                                                           source_row                                                                                                                                                                                           
+--------------+----------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ AP20259001   | {RESULT_BEFORE_EXAM} | {"result": "ACCEPTED", "exam_on": "2025-04-20", "full_name": "Francis Robles", "result_on": "2024-12-01", "applied_on": "2025-03-28", "exam_score": "62", "student_id": null, "updated_at": "2025-05-04 16:42:33", "enrolled_on": null, "intake_year": "2025", "applicant_id": "AP20259001", "confirmed_on": null, "feeder_school": "San Roque Academy", "applied_program": "BSEE"}
+ AP20259002   | {RESULT_BEFORE_EXAM} | {"result": "ACCEPTED", "exam_on": "01/20/2025", "full_name": "Trisha Castillo", "result_on": "2024-12-01", "applied_on": "2025-01-06", "exam_score": "68", "student_id": null, "updated_at": "2025-02-03 10:16:22", "enrolled_on": null, "intake_year": "2025", "applicant_id": "AP20259002", "confirmed_on": null, "feeder_school": "Makiling Preparatory School", "applied_program": "BSME"}
+ AP20259003   | {RESULT_BEFORE_EXAM} | {"result": "ACCEPTED", "exam_on": "2025-05-04", "full_name": "Marco Torres", "result_on": "2024-12-01", "applied_on": "2025-04-04", "exam_score": "62", "student_id": null, "updated_at": "2025-07-25 12:08:55", "enrolled_on": null, "intake_year": "2025", "applicant_id": "AP20259003", "confirmed_on": "2025-06-11", "feeder_school": " San Roque Academy", "applied_program": "BSME"}
+(3 rows)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/05_clean_scholarships.sql
+BEGIN
+psql:/tmp/tedw-initial-7a56ac0/05_clean_scholarships.sql:7: NOTICE:  schema "int" already exists, skipping
+CREATE SCHEMA
+psql:/tmp/tedw-initial-7a56ac0/05_clean_scholarships.sql:8: NOTICE:  schema "rej" already exists, skipping
+CREATE SCHEMA
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+CREATE TABLE
+TRUNCATE TABLE
+INSERT 0 0
+COMMIT
+ source_rows | loaded_rows | rejected_rows | duplicates_removed | difference 
+-------------+-------------+---------------+--------------------+------------
+         173 |         173 |             0 |                  0 |          0
+(1 row)
+
+ reason | scholarship_rows_touched 
+--------+--------------------------
+(0 rows)
+
+  latest_updated_at  | age_days | freshness_pass 
+---------------------+----------+----------------
+ 2026-01-08 17:56:28 |      150 | f
+(1 row)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/06_build_local_dimensions.sql
+BEGIN
+CREATE SCHEMA
+psql:/tmp/tedw-initial-7a56ac0/06_build_local_dimensions.sql:8: NOTICE:  schema "mart" already exists, skipping
+CREATE TABLE
+CREATE TABLE
+INSERT 0 12
+INSERT 0 46
+COMMIT
+ feeder_school_rows 
+--------------------
+                 12
+(1 row)
+
+ applicant_profile_rows 
+------------------------
+                     46
+(1 row)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/07_profile_fact_lookups.sql
+ applicant_id | program_code 
+--------------+--------------
+(0 rows)
+
+ applicant_id | milestone | date_value 
+--------------+-----------+------------
+(0 rows)
+
+ missing_applied_dates 
+-----------------------
+                     0
+(1 row)
+
+ applicant_id | feeder_school | score_band 
+--------------+---------------+------------
+(0 rows)
+
+ applicant_id | student_id | enrolled_date | matching_student_rows 
+--------------+------------+---------------+-----------------------
+(0 rows)
+
+ scholarship_id | student_id | term_code | start_date | matching_student_rows 
+----------------+------------+-----------+------------+-----------------------
+(0 rows)
+
+
+$ docker exec tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw -f /tmp/tedw-initial-7a56ac0/08_load_initial_facts.sql
+BEGIN
+CREATE TABLE
+CREATE TABLE
+SELECT 0
+SELECT 0
+DO
+INSERT 0 605
+INSERT 0 173
+INSERT 0 1
+INSERT 0 1
+COMMIT
+ batch_id |  feed_name   | load_type | watermark_before |   watermark_after   | rows_examined | inserted_rows | updated_rows | rejected_rows | duplicates_removed | difference 
+----------+--------------+-----------+------------------+---------------------+---------------+---------------+--------------+---------------+--------------------+------------
+        1 | applicants   | FULL      |                  | 2026-06-06 17:33:37 |           638 |           605 |            0 |            19 |                 14 |          0
+        2 | scholarships | FULL      |                  | 2026-01-08 17:56:28 |           173 |           173 |            0 |             0 |                  0 |          0
+(2 rows)
+
+    fact     | clean_rows | fact_rows 
+-------------+------------+-----------
+ application |        605 |       605
+ scholarship |        173 |       173
+(2 rows)
+
