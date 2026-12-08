@@ -2,6 +2,8 @@
 
 A dashboard is **optional** in the project. Your governed metric, defined once in a view, is what is graded. Build a dashboard only if your group has time.
 
+This project branch does not include a dashboard implementation. The instructions below are optional setup guidance only.
+
 Any of the three tools is accepted: Metabase (free edition), Apache Superset or Evidence. Metabase is the fastest to start.
 
 ## Metabase with Docker
