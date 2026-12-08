@@ -97,7 +97,7 @@ school_aliases AS (
 )
 SELECT
     source_row,
-    applicant_id,
+    NULLIF(btrim(applicant_id), '') AS applicant_id,
     CASE
         WHEN btrim(intake_year) IN ('2025', '2026')
             THEN btrim(intake_year)::smallint
