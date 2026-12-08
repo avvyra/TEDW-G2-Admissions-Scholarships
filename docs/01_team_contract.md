@@ -33,7 +33,7 @@ and only in its own database. The other groups do not need that change to finish
 | Alea Grasha M. Masiglat | Data Architect | Alea Grasha M. Masiglat |Dec 7, 2026 |
 | Rob Aileron Dela Rosa | ETL Engineer | Rob Aileron R. dela| Dec 7, 2026|
 | Alea Grasha M. Masiglat | Data Steward | Alea Grasha M. Masiglat | Dec 7, 2026 |
-| Ethan Santiago | Performance Tuner | | |
-| Chester Garcia | Query Analyst | Chester Garcia | Dec 7, 2026 |
+| Ethan Santiago | Performance Tuner | Ethan J. Santiago | Dec 7, 2026 |
+| Chester Garcia | Query Analyst | | |
 
 In a 4-member group the Data Architect also covers the Data Steward.
