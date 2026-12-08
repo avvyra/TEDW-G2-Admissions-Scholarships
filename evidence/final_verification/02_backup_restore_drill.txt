@@ -1,0 +1,46 @@
+Recovery drill: backup of disposable tedw_drill_snapshot_2011; restore into disposable tedw_drill_restored_2011.
+Before backup (owner):
+ application_facts | scholarship_facts | governed_accepted_applications | enrolled_applicants | applicant_watermark 
+-------------------+-------------------+--------------------------------+---------------------+---------------------
+               625 |               173 |                            260 |                 120 | 2026-06-12 10:35:00
+(1 row)
+
+      object       |                              sha256                              
+-------------------+------------------------------------------------------------------
+ application facts | 8993205764241c1b2c375c59a944e5fc501d7f06e23618d304dc2468ebef2941
+ scholarship facts | 89486daf69ce951b439a3505449c4e790e7071406ba5f64b69cbfb06524333fc
+(2 rows)
+
+
+$ docker exec tedw-pg16 pg_dump -U postgres -d tedw_drill_snapshot_2011 -Fc > tedw_post_cdc_drill.dump
+Backup elapsed: 959 ms; archive: 132720 bytes.
+
+$ docker exec -i tedw-pg16 pg_restore -l < tedw_post_cdc_drill.dump
+Archive catalog saved.
+
+$ docker exec tedw-pg16 psql -X -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -c "DROP TABLE mart.fct_application CASCADE;"
+NOTICE:  drop cascades to view mart.v_governed_accepted_applications
+DROP TABLE
+ lost_fact | lost_view 
+-----------+-----------
+           | 
+(1 row)
+
+
+$ docker exec tedw-pg16 createdb -U postgres tedw_drill_restored_2011
+$ docker exec -i tedw-pg16 pg_restore --exit-on-error -U postgres -d tedw_drill_restored_2011 < tedw_post_cdc_drill.dump
+Restore elapsed: 1872 ms.
+
+After restore (owner):
+ application_facts | scholarship_facts | governed_accepted_applications | enrolled_applicants | applicant_watermark 
+-------------------+-------------------+--------------------------------+---------------------+---------------------
+               625 |               173 |                            260 |                 120 | 2026-06-12 10:35:00
+(1 row)
+
+      object       |                              sha256                              
+-------------------+------------------------------------------------------------------
+ application facts | 8993205764241c1b2c375c59a944e5fc501d7f06e23618d304dc2468ebef2941
+ scholarship facts | 89486daf69ce951b439a3505449c4e790e7071406ba5f64b69cbfb06524333fc
+(2 rows)
+
+PASS: fact counts, governed total, enrolled count, watermark and both full-fact hashes match.

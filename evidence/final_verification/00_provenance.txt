@@ -1,0 +1,9 @@
+Source DB: tedw (read only during this test)
+GitHub base: e91cd7b4ab4e469ea6ac9d670028d447ab7abcdf
+Container: tedw-pg16; PostgreSQL: 16.15 (Debian 16.15-1.pgdg13+2)
+Started: 2026-12-08T14:45:40+08:00
+
+$ docker exec tedw-pg16 pg_dump -U postgres -d tedw | docker exec -i tedw-pg16 psql -X -q -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -f -
+
+Finished: 2026-12-08T14:46:07+08:00
+Working tedw still has 658 raw applicants, 625 application facts, 173 scholarship facts and 2 CDC audit rows. RLS was not installed on working tedw.

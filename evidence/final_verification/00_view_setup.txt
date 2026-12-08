@@ -1,0 +1,3 @@
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -f - < sql/query/02_governed_metric.sql
+CREATE VIEW

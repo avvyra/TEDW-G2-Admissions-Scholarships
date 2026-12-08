@@ -1,21 +1,27 @@
-# Lineage (template)
-
-Draw how data flows from the source files to your metric view (and to the dashboard, if you build one). One diagram. A Mermaid diagram in this file is enough.
+# Lineage: accepted applications
 
 ```mermaid
 flowchart LR
-    A[source/01_admissions_source.sql and source/02_admissions_changes.sql] --> B[src.applicants and src.scholarships]
-    B --> C[stg.stg_applicants and stg.stg_scholarships]
-    C --> T[sql/etl/02_deduplicate.sql and 03_profile_quality.sql]
-    T --> D[int.* cleaned views]
-    T --> R[rej.applicants and rej.scholarships]
-    D --> E[mart.fct_application and mart.fct_scholarship]
-    S[shared dimensions] --> E
-    L[mart.dim_feeder_school and mart.dim_applicant_profile] --> E
-    E --> F[mart.v_governed_accepted_applications]
-    F --> G[sql/query analytical SQL and optional dashboard]
-    W[audit.etl_batch_log watermark] --> E
-    T --> Q[audit.test_results]
+    base["source/01_admissions_source.sql"] --> raw["src.applicants"]
+    delta["source/02_admissions_changes.sql; once"] --> raw
+    raw --> stage["stg.stg_applicants; raw text"]
+    stage --> dedup["int.int_applicants_dedup; exact copies removed"]
+    dedup --> normalized["int.int_applicants_normalized"]
+    normalized --> clean["int.int_applicants_clean"]
+    normalized --> rejects["rej.applicants; raw rows + reasons"]
+    clean --> full["08_load_initial_facts.sql"]
+    clean --> cdc["09_load_incremental.sql"]
+    stage --> cdc
+    audit["audit.etl_batch_log; prior watermark"] --> cdc
+    cdc --> cdcRejects["rej.applicant_cdc; batch + raw row + reasons"]
+    full --> fact["mart.fct_application; one row per applicant"]
+    cdc --> fact
+    cdc --> batch["audit.etl_batch_log; counts + new watermark"]
+    dims["Shared program, date and student; local applicant profile"] --> fact
+    fact --> metric["mart.v_governed_accepted_applications"]
+    metric --> outputs["03_governed_metric_examples.sql and 04_reconcile_governed_metric.sql"]
 ```
 
-Replace the boxes with your real table and file names. Mark where the tests run and where the watermark is kept.
+The cleaning view trims and uppercases `src.applicants.result`. The fact stores the normalized value as `result_status` and derives `is_accepted` from `result_status = 'ACCEPTED'`, with no result treated as false. The governed view includes only accepted application facts. Summing its `accepted_application_count` gives the accepted-applications metric. The SQL examples read the same view for the overall and intake-level totals. Post-file-02 evidence: 193 (2025) + 67 (2026) = 260.
+
+This diagram traces the accepted-applications metric, so it does not show the independent scholarship fact. Initial completeness, uniqueness, validity and freshness checks are in `sql/steward/02_verify_initial_load.sql`; loader audit counts and watermarks are stored in `audit.etl_batch_log`.

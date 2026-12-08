@@ -2,7 +2,9 @@
 
 -- One governed metric: accepted applications.
 -- Definition: mart.fct_application row whose is_accepted = true.
-CREATE OR REPLACE VIEW mart.v_governed_accepted_applications AS
+-- Any future grant on this view must still honor the caller's fact table policies.
+CREATE OR REPLACE VIEW mart.v_governed_accepted_applications
+WITH (security_invoker = true) AS
 SELECT
     a.application_key,
     a.applicant_id,
