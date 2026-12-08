@@ -1,0 +1,136 @@
+$ docker exec -i tedw-pg16 psql -X -U postgres -d tedw -f - < sql/etl/01_staging.sql
+BEGIN
+CREATE SCHEMA
+psql:<stdin>:7: NOTICE:  schema "stg" already exists, skipping
+CREATE TABLE
+CREATE TABLE
+psql:<stdin>:10: NOTICE:  relation "stg_applicants" already exists, skipping
+psql:<stdin>:13: NOTICE:  relation "stg_scholarships" already exists, skipping
+TRUNCATE TABLE
+INSERT 0 638
+INSERT 0 173
+COMMIT
+    source    | staged_rows 
+--------------+-------------
+ applicants   |         638
+ scholarships |         173
+(2 rows)
+
+
+$ docker exec -i tedw-pg16 psql -X -U postgres -d tedw -f - < sql/steward/02_verify_initial_load.sql
+Pager usage is off.
+Null display is "(null)".
+BEGIN
+ database |         server_version          
+----------+---------------------------------
+ tedw     | 16.15 (Debian 16.15-1.pgdg13+2)
+(1 row)
+
+=== Source and staging counts (before cleaning) ===
+     feed     | source_rows | staged_rows | counts_match 
+--------------+-------------+-------------+--------------
+ applicants   |         638 |         638 | t
+ scholarships |         173 |         173 | t
+(2 rows)
+
+=== Independent input-to-fact reconciliation ===
+     feed     | raw | loaded | rejected | duplicates | difference 
+--------------+-----+--------+----------+------------+------------
+ applicants   | 638 |    605 |       19 |         14 |          0
+ scholarships | 173 |    173 |        0 |          0 |          0
+(2 rows)
+
+ batch_id |  feed_name   | load_type | watermark_before |   watermark_after   | rows_examined | inserted_rows | updated_rows | rejected_rows | duplicates_removed | difference 
+----------+--------------+-----------+------------------+---------------------+---------------+---------------+--------------+---------------+--------------------+------------
+        1 | applicants   | FULL      | (null)           | 2026-06-06 17:33:37 |           638 |           605 |            0 |            19 |                 14 |          0
+        2 | scholarships | FULL      | (null)           | 2026-01-08 17:56:28 |           173 |           173 |            0 |             0 |                  0 |          0
+(2 rows)
+
+=== Quality tests (zero failures means pass) ===
+SELECT 11
+   category   |                           test_name                           | failures | status 
+--------------+---------------------------------------------------------------+----------+--------
+ completeness | applicant source/staging multiset differences                 |        0 | PASS
+ completeness | missing required application values                           |        0 | PASS
+ completeness | missing required scholarship values                           |        0 | PASS
+ completeness | scholarship source/staging multiset differences               |        0 | PASS
+ freshness    | applicant extract within 7 days of 2026-06-07                 |        0 | PASS
+ uniqueness   | duplicate applicant groups                                    |        0 | PASS
+ uniqueness   | duplicate student-term groups                                 |        0 | PASS
+ validity     | invalid score or result before exam                           |        0 | PASS
+ validity     | unresolved application lookup or inconsistent student version |        0 | PASS
+ validity     | unresolved populated application date keys                    |        0 | PASS
+ validity     | unresolved scholarship lookup or inconsistent student version |        0 | PASS
+(11 rows)
+
+ latest_applicant_update | reference_date 
+-------------------------+----------------
+ 2026-06-06 17:33:37     | 2026-06-07
+(1 row)
+
+=== Cleaning rules: accepted rows whose source representation changed ===
+     feed     |                         rule                         | affected_rows 
+--------------+------------------------------------------------------+---------------
+ applicants   | canonicalize feeder school                           |            88
+ applicants   | normalize program code                               |            16
+ applicants   | normalize student ID                                 |             0
+ applicants   | convert at least one milestone to ISO representation |           146
+ scholarships | normalize term label                                 |            23
+ scholarships | normalize student ID                                 |             9
+(6 rows)
+
+=== Reject counts by reason and three examples (names omitted) ===
+    feed    |           reason           | affected_rows 
+------------+----------------------------+---------------
+ applicants | INVALID_EXAM_SCORE         |             5
+ applicants | RESULT_BEFORE_EXAM         |             8
+ applicants | UNKNOWN_OR_MISSING_PROGRAM |             6
+(3 rows)
+
+           reason           | applicant_id | raw_program | raw_score | raw_exam_on | raw_result_on 
+----------------------------+--------------+-------------+-----------+-------------+---------------
+ INVALID_EXAM_SCORE         | AP20259201   | abcomm      | 150       | 2025-04-16  | 2025-04-30
+ RESULT_BEFORE_EXAM         | AP20259001   | BSEE        | 62        | 2025-04-20  | 2024-12-01
+ UNKNOWN_OR_MISSING_PROGRAM | AP20259101   | ABC         | 66        | 2026-04-21  | 2026-05-05
+(3 rows)
+
+=== Mini-dimension samples and approved join path ===
+ feeder_schools 
+----------------
+             12
+(1 row)
+
+ applicant_profiles 
+--------------------
+                 46
+(1 row)
+
+ applicant_profile_key |         feeder_school_name         |   score_band   
+-----------------------+------------------------------------+----------------
+                     1 | Amihan Montessori School           | 1-59
+                    13 | Amihan Montessori School           | 60-79
+                    25 | Amihan Montessori School           | 80-100
+                    35 | Amihan Montessori School           | NOT_YET_SCORED
+                     2 | Bagong Silang National High School | 1-59
+                    14 | Bagong Silang National High School | 60-79
+                    26 | Bagong Silang National High School | 80-100
+                    36 | Bagong Silang National High School | NOT_YET_SCORED
+(8 rows)
+
+ college_code | enrolled_applicants | applications_joined 
+--------------+---------------------+---------------------
+ CAL          |                  24 |                 102
+ CBA          |                  19 |                  96
+ CCS          |                  30 |                 163
+ CoE          |                  29 |                 150
+ CoS          |                  18 |                  94
+(5 rows)
+
+=== Save this fact row and watermark before file 02 ===
+ application_key | applicant_id | applicant_profile_key | student_key | applied_date_key | exam_date_key | result_date_key | confirmed_date_key | enrolled_date_key | result_status |     updated_at      
+-----------------+--------------+-----------------------+-------------+------------------+---------------+-----------------+--------------------+-------------------+---------------+---------------------
+             556 | AP20260035   |                    22 |          -1 |         20260511 |      20260529 |          (null) |             (null) |            (null) | (null)        | 2026-05-29 14:55:08
+(1 row)
+
+DO
+COMMIT
