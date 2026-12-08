@@ -6,24 +6,72 @@
 
 BEGIN;
 
+-- Serialize CDC runs and hold staging stable while selecting and loading this batch.
+LOCK TABLE audit.etl_batch_log IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE stg.stg_applicants IN SHARE MODE;
+
+CREATE TEMP TABLE applicant_cdc_bounds ON COMMIT DROP AS
+SELECT previous.watermark_after AS watermark_before,
+       greatest(previous.watermark_after,
+                (SELECT max(btrim(updated_at)::timestamp) FROM stg.stg_applicants)) AS watermark_after
+FROM (SELECT watermark_after FROM audit.etl_batch_log WHERE feed_name = 'applicants'
+      ORDER BY batch_id DESC LIMIT 1) previous;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM applicant_cdc_bounds WHERE watermark_before IS NOT NULL) THEN
+        RAISE EXCEPTION 'CDC requires a committed initial applicant watermark';
+    END IF;
+END $$;
+
 CREATE TEMP TABLE application_fact_keys_before ON COMMIT DROP AS
-SELECT applicant_id
-FROM mart.fct_application;
+SELECT applicant_id FROM mart.fct_application;
 
 CREATE TEMP TABLE incremental_applicants ON COMMIT DROP AS
-WITH previous AS (
-    SELECT watermark_after AS watermark
-    FROM audit.etl_batch_log
-    WHERE feed_name = 'applicants'
-    ORDER BY batch_id DESC
-    LIMIT 1
-)
-SELECT s.*
-FROM stg.stg_applicants AS s
-CROSS JOIN previous AS p
-WHERE btrim(s.updated_at)::timestamp >
-      COALESCE(p.watermark, timestamp '1900-01-01');
+SELECT to_jsonb(s) AS source_row, nullif(btrim(s.applicant_id), '') AS business_id
+FROM stg.stg_applicants s CROSS JOIN applicant_cdc_bounds b
+WHERE btrim(s.updated_at)::timestamp > b.watermark_before
+  AND btrim(s.updated_at)::timestamp <= b.watermark_after;
 
+-- Deduplicate identical raw records, not business IDs. Quarantine all distinct
+-- candidate records for a conflicting ID rather than choosing one arbitrarily.
+CREATE TEMP TABLE incremental_distinct ON COMMIT DROP AS
+SELECT DISTINCT source_row, business_id FROM incremental_applicants;
+
+CREATE TEMP TABLE incremental_rejected ON COMMIT DROP AS
+WITH conflicts AS (
+    SELECT business_id FROM incremental_distinct WHERE business_id IS NOT NULL
+    GROUP BY business_id HAVING count(*) > 1
+)
+SELECT d.source_row, d.business_id AS applicant_id,
+       CASE WHEN c.business_id IS NOT NULL
+            THEN array_append(coalesce(r.reasons, ARRAY[]::text[]), 'CONFLICTING_APPLICANT_RECORDS')
+            ELSE r.reasons END AS reasons
+FROM incremental_distinct d
+LEFT JOIN conflicts c USING (business_id)
+LEFT JOIN rej.applicants r USING (source_row)
+WHERE c.business_id IS NOT NULL OR r.source_row IS NOT NULL;
+
+CREATE TEMP TABLE applicant_cdc_clean ON COMMIT DROP AS
+SELECT a.*
+FROM int.int_applicants_clean a
+JOIN incremental_distinct d USING (source_row)
+WHERE NOT EXISTS (SELECT 1 FROM incremental_rejected r WHERE r.source_row = d.source_row);
+
+-- A cleaned candidate must still satisfy the required fact-key lookups.
+DO $$ BEGIN
+    IF EXISTS (
+        SELECT 1 FROM applicant_cdc_clean a
+        WHERE a.applied_date IS NULL OR EXISTS (
+            SELECT 1 FROM (VALUES (a.applied_date), (a.exam_date), (a.result_date),
+                                  (a.confirmed_date), (a.enrolled_date)) v(day)
+            WHERE v.day IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM shared.dim_date d WHERE d.full_date = v.day))
+    ) THEN
+        RAISE EXCEPTION 'CDC applicant has a missing applied date or an unmapped milestone date';
+    END IF;
+END $$;
+
+CREATE TEMP TABLE applicant_cdc_written ON COMMIT DROP AS
 WITH profiled AS (
     SELECT a.*,
            CASE
@@ -32,10 +80,8 @@ WITH profiled AS (
                WHEN a.exam_score BETWEEN 60 AND 79 THEN '60-79'
                ELSE '80-100'
            END AS score_band
-    FROM int.int_applicants_clean AS a
-    JOIN incremental_applicants AS i
-      ON i.applicant_id = a.applicant_id
-)
+    FROM applicant_cdc_clean AS a
+), written AS (
 INSERT INTO mart.fct_application (
     applicant_id, intake_year, program_key, applicant_profile_key, student_key,
     applied_date_key, exam_date_key, result_date_key, confirmed_date_key,
@@ -104,8 +150,15 @@ ON CONFLICT (applicant_id) DO UPDATE SET
     is_accepted = EXCLUDED.is_accepted,
     is_confirmed = EXCLUDED.is_confirmed,
     is_enrolled = EXCLUDED.is_enrolled,
-    updated_at = EXCLUDED.updated_at;
+    updated_at = EXCLUDED.updated_at
+RETURNING applicant_id
+)
+SELECT applicant_id FROM written;
 
+-- The batch-log balance constraint makes lost or multiply counted records fail
+-- the transaction. Counts are from the actual upsert, not predicted joins.
+CREATE TEMP TABLE applicant_cdc_batch ON COMMIT DROP AS
+WITH logged AS (
 INSERT INTO audit.etl_batch_log (
     feed_name, load_type, watermark_before, watermark_after,
     rows_examined, inserted_rows, updated_rows,
@@ -114,35 +167,31 @@ INSERT INTO audit.etl_batch_log (
 SELECT
     'applicants',
     'CDC',
-    (SELECT watermark_after FROM audit.etl_batch_log
-     WHERE feed_name = 'applicants'
-     ORDER BY batch_id DESC LIMIT 1),
-    (SELECT max(btrim(updated_at)::timestamp) FROM stg.stg_applicants),
+    watermark_before, watermark_after,
     (SELECT count(*) FROM incremental_applicants),
-    (SELECT count(*)
-     FROM int.int_applicants_clean AS a
-     JOIN incremental_applicants AS i
-       ON i.applicant_id = a.applicant_id
-     WHERE NOT EXISTS (
-         SELECT 1 FROM application_fact_keys_before AS b
-         WHERE b.applicant_id = a.applicant_id
-     )),
-    (SELECT count(*)
-     FROM int.int_applicants_clean AS a
-     JOIN incremental_applicants AS i
-       ON i.applicant_id = a.applicant_id
-     WHERE EXISTS (
-         SELECT 1 FROM application_fact_keys_before AS b
-         WHERE b.applicant_id = a.applicant_id
-     )),
-    (SELECT count(*)
-     FROM incremental_applicants AS i
-     WHERE EXISTS (
-         SELECT 1 FROM rej.applicants AS r
-         WHERE r.applicant_id = i.applicant_id
-     )),
-    (SELECT count(*) FROM incremental_applicants)
-        - (SELECT count(DISTINCT applicant_id) FROM incremental_applicants);
+    (SELECT count(*) FROM applicant_cdc_written w
+     WHERE NOT EXISTS (SELECT 1 FROM application_fact_keys_before b WHERE b.applicant_id = w.applicant_id)),
+    (SELECT count(*) FROM applicant_cdc_written w
+     WHERE EXISTS (SELECT 1 FROM application_fact_keys_before b WHERE b.applicant_id = w.applicant_id)),
+    (SELECT count(*) FROM incremental_rejected),
+    (SELECT count(*) FROM incremental_applicants) - (SELECT count(*) FROM incremental_distinct)
+FROM applicant_cdc_bounds
+RETURNING batch_id
+)
+SELECT batch_id FROM logged;
+
+-- Keep batch-specific rejects independent of the refreshed full-source reject table.
+CREATE TABLE IF NOT EXISTS rej.applicant_cdc (
+    batch_id bigint REFERENCES audit.etl_batch_log (batch_id),
+    source_row jsonb,
+    applicant_id text,
+    reasons text[] NOT NULL,
+    PRIMARY KEY (batch_id, source_row)
+);
+
+INSERT INTO rej.applicant_cdc (batch_id, source_row, applicant_id, reasons)
+SELECT b.batch_id, r.source_row, r.applicant_id, r.reasons
+FROM applicant_cdc_batch b CROSS JOIN incremental_rejected r;
 
 COMMIT;
 

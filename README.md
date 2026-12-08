@@ -140,36 +140,66 @@ Write down the applicants watermark before running file 02:
 
 ```powershell
 psql -P pager=off -d tedw -c "SELECT feed_name, watermark_after FROM audit.etl_batch_log WHERE feed_name='applicants' ORDER BY batch_id DESC LIMIT 1;"
-psql -P pager=off -d tedw -f source\02_admissions_changes.sql
+# Apply this source file ONCE, after saving the initial fact counts and AP20260035.
+psql -X -v ON_ERROR_STOP=1 -P pager=off -d tedw -f source\02_admissions_changes.sql
 psql -P pager=off -d tedw -f sql\etl\01_staging.sql
 psql -P pager=off -d tedw -f sql\etl\02_deduplicate.sql
-psql -P pager=off -d tedw -f sql\etl\04_clean_applicants.sql
-psql -P pager=off -d tedw -f sql\etl\05_clean_scholarships.sql
-psql -P pager=off -d tedw -f sql\etl\06_build_local_dimensions.sql
-psql -P pager=off -d tedw -f sql\etl\07_profile_fact_lookups.sql
-psql -P pager=off -d tedw -f sql\etl\09_load_incremental.sql
+psql -X -v ON_ERROR_STOP=1 -P pager=off -d tedw -f sql\etl\04_clean_applicants.sql
+psql -X -v ON_ERROR_STOP=1 -P pager=off -d tedw -f sql\etl\06_build_local_dimensions.sql
+psql -X -v ON_ERROR_STOP=1 -P pager=off -d tedw -f sql\etl\07_profile_fact_lookups.sql
+psql -X -v ON_ERROR_STOP=1 -P pager=off -d tedw -f sql\etl\09_load_incremental.sql
 ```
 
-To rerun the complete load safely, reset the source from file 01 and repeat the
-commands in the initial full-build section. Record totals before and after; reruns
-must leave the fact counts unchanged.
+Run one command at a time and stop at the first error. File 02 changes applicants
+only. Save the new watermark, candidate dispositions, fact count and `AP20260035`
+from the same database. Use `rej.applicant_cdc` for CDC rejects by batch; the
+full-source cleaning script refreshes a separate `rej.applicants` table.
+
+For the **no-change CDC rerun**, repeat staging, deduplication, applicant cleaning,
+local dimensions, lookup profiling, and the CDC loader from the commands above.
+**Do not run either source file or the initial fact loader again.** Expect zero
+candidates, an unchanged watermark, and unchanged fact and business totals. To
+prove a clean rebuild separately, start with a fresh disposable database.
 
 ## Schema-change and security checks
 
 ```powershell
 psql -P pager=off -d tedw -f sql\steward\02_schema_drift_check.sql
 psql -P pager=off -d tedw -f sql\steward\03_row_level_security.sql
+# Smoke test only; the graded evidence uses a separate login below.
 psql -P pager=off -d tedw -c "SET ROLE college_dean_ccs; SELECT count(*) FROM mart.fct_application;"
-psql -P pager=off -d tedw -c "RESET ROLE; SELECT count(*) FROM mart.fct_application;"
 ```
 
 The schema-drift query compares `src` and `stg` columns to the table contract so a
 new or missing source column is visible during the presentation-day schema change.
+Inspect it before loading and stop if it reports a mismatch.
 
-## Fresh-laptop reset
+For graded RLS evidence, use a disposable database. As admin, create a test login
+with `CREATE ROLE tedw_ccs_dean_test LOGIN IN ROLE college_dean_ccs;` and set its
+password interactively with `\password tedw_ccs_dean_test` if your server requires
+password authentication. Do not save credentials to Git. Run the same query as
+fact owner and in a separate connection as that login, then check another college:
+
+```sql
+SELECT c.college_code, count(*) AS applicants
+FROM mart.fct_application a JOIN shared.dim_program p USING (program_key)
+JOIN shared.dim_college c USING (college_key)
+GROUP BY c.college_code ORDER BY c.college_code;
+-- Run as the dean; a count of zero is required.
+SELECT count(*) AS non_ccs_applicants
+FROM mart.fct_application a JOIN shared.dim_program p USING (program_key)
+JOIN shared.dim_college c USING (college_key) WHERE c.college_code <> 'CCS';
+```
+
+The dean group has no access to source, staging, rejects, or the governed view.
+Any future grant on the view still uses the caller's fact privileges and RLS.
+
+## Fresh-laptop rebuild (start from an empty instance)
+
+Do not delete an existing `tedw` to follow this example. Use a clean local
+PostgreSQL 16 instance, or a disposable database and substitute its name in all commands.
 
 ```powershell
-dropdb --if-exists tedw
 createdb tedw
 psql -P pager=off -d tedw -f shared\01_shared_dimensions.sql
 psql -P pager=off -d tedw -f source\01_admissions_source.sql
