@@ -1,0 +1,91 @@
+Post-file-02 snapshot; no synthetic rows. Owner connection.
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -f - < sql/query/01_business_questions.sql
+ intake_year | applied | took_exam | accepted | confirmed | enrolled | exam_pct | accepted_pct | confirmed_pct | enrolled_pct 
+-------------+---------+-----------+----------+-----------+----------+----------+--------------+---------------+--------------
+ 2025        |     335 |       325 |      193 |       143 |      120 |    97.01 |        59.38 |         74.09 |        83.92
+ 2026        |     290 |       231 |       67 |        27 |        0 |    79.66 |        29.00 |         40.30 |         0.00
+ GRAND TOTAL |     625 |       556 |      260 |       170 |      120 |    88.96 |        46.76 |         65.38 |        70.59
+(3 rows)
+
+ applied_reconciles | exam_reconciles | accepted_reconciles | confirmed_reconciles | enrolled_reconciles 
+--------------------+-----------------+---------------------+----------------------+---------------------
+ t                  | t               | t                   | t                    | t
+(1 row)
+
+         feeder_school_name         | applicants | enrolled | enrollment_rate_pct 
+------------------------------------+------------+----------+---------------------
+ Kalayaan Technical High School     |         52 |       13 |               25.00
+ Dalisay Christian Academy          |         54 |       12 |               22.22
+ Banahaw Valley School              |         51 |       11 |               21.57
+ Colegio de Santa Clara             |         59 |       12 |               20.34
+ Bagong Silang National High School |         55 |       11 |               20.00
+ San Roque Academy                  |         50 |       10 |               20.00
+ Amihan Montessori School           |         41 |        8 |               19.51
+ Tala Learning Center               |         49 |        9 |               18.37
+ Rizal Heights Senior High          |         56 |       10 |               17.86
+ Makiling Preparatory School        |         54 |        9 |               16.67
+ Liwanag Integrated School          |         49 |        8 |               16.33
+ Mabini Science High School         |         55 |        7 |               12.73
+(12 rows)
+
+ avg_applied_to_exam | applied_to_exam_pairs | avg_exam_to_result | exam_to_result_pairs | avg_result_to_confirmed | result_to_confirmed_pairs | avg_confirmed_to_enrolled | confirmed_to_enrolled_pairs 
+---------------------+-----------------------+--------------------+----------------------+-------------------------+---------------------------+---------------------------+-----------------------------
+               19.87 |                   556 |              14.00 |                  513 |                   14.29 |                       170 |                     99.29 |                         120
+(1 row)
+
+ intake_year | accepted_rank | program_code |        program_name         | accepted_applicants 
+-------------+---------------+--------------+-----------------------------+---------------------
+        2025 |             1 | BSME         | BS Mechanical Engineering   |                  21
+        2025 |             2 | ABCOMM       | AB Communication            |                  19
+        2025 |             3 | BSIS         | BS Information Systems      |                  18
+        2025 |             3 | BSIT         | BS Information Technology   |                  18
+        2025 |             4 | ABELS        | AB English Language Studies |                  17
+        2025 |             5 | BSBIO        | BS Biology                  |                  15
+        2025 |             5 | BSCE         | BS Civil Engineering        |                  15
+        2025 |             5 | BSCS         | BS Computer Science         |                  15
+        2025 |             5 | BSEE         | BS Electrical Engineering   |                  15
+        2025 |             5 | BSMATH       | BS Mathematics              |                  15
+        2025 |             6 | BSBA         | BS Business Administration  |                  13
+        2025 |             7 | BSA          | BS Accountancy              |                  12
+        2026 |             1 | BSBA         | BS Business Administration  |                   8
+        2026 |             2 | ABELS        | AB English Language Studies |                   7
+        2026 |             2 | BSCS         | BS Computer Science         |                   7
+        2026 |             2 | BSIT         | BS Information Technology   |                   7
+        2026 |             2 | BSMATH       | BS Mathematics              |                   7
+        2026 |             3 | ABCOMM       | AB Communication            |                   6
+        2026 |             3 | BSEE         | BS Electrical Engineering   |                   6
+        2026 |             4 | BSA          | BS Accountancy              |                   5
+        2026 |             4 | BSCE         | BS Civil Engineering        |                   5
+        2026 |             5 | BSBIO        | BS Biology                  |                   4
+        2026 |             6 | BSIS         | BS Information Systems      |                   3
+        2026 |             7 | BSME         | BS Mechanical Engineering   |                   2
+(24 rows)
+
+ grant_type | active_scholars 
+------------+-----------------
+ ACADEMIC   |              55
+ ATHLETIC   |               6
+ FINANCIAL  |              14
+(3 rows)
+
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -f - < sql/query/03_governed_metric_examples.sql
+ governed_accepted_applications 
+--------------------------------
+                            260
+(1 row)
+
+ intake_year | governed_accepted_applications 
+-------------+--------------------------------
+        2025 |                            193
+        2026 |                             67
+(2 rows)
+
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_snapshot_2011 -f - < sql/query/04_reconcile_governed_metric.sql
+ overall | sum_by_intake | totals_match 
+---------+---------------+--------------
+     260 |           260 | t
+(1 row)
+

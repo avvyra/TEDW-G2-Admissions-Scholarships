@@ -1,0 +1,74 @@
+Dean policy test: restored, disposable post-change database tedw_drill_restored_2011
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_restored_2011 -f - < sql/steward/03_row_level_security.sql
+BEGIN
+DO
+GRANT
+GRANT
+GRANT
+ALTER TABLE
+psql:<stdin>:19: NOTICE:  policy "college_dean_application_policy" for relation "mart.fct_application" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+COMMIT
+CREATE ROLE
+
+Policy scope and login attributes:
+           policyname            |       roles        |  cmd   
+---------------------------------+--------------------+--------
+ college_dean_application_policy | {college_dean_ccs} | SELECT
+(1 row)
+
+         rolname          | rolcanlogin | rolsuper | rolbypassrls 
+--------------------------+-------------+----------+--------------
+ tedw_ccs_dean_drill_2011 | t           | f        | f
+(1 row)
+
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d tedw_drill_restored_2011 -f - < sql/steward/05_verify_dean_access.sql
+  login   | college_code | visible_applications 
+----------+--------------+----------------------
+ postgres | CAL          |                  107
+ postgres | CBA          |                  101
+ postgres | CCS          |                  167
+ postgres | CoE          |                  151
+ postgres | CoS          |                   99
+(5 rows)
+
+  login   | non_ccs_applications 
+----------+----------------------
+ postgres |                  458
+(1 row)
+
+  login   | source_access | staging_access | reject_access | governed_view_access 
+----------+---------------+----------------+---------------+----------------------
+ postgres | t             | t              | t             | t
+(1 row)
+
+
+$ docker exec -i tedw-pg16 psql -X -P pager=off -v ON_ERROR_STOP=1 -U tedw_ccs_dean_drill_2011 -d tedw_drill_restored_2011 -f - < sql/steward/05_verify_dean_access.sql
+          login           | college_code | visible_applications 
+--------------------------+--------------+----------------------
+ tedw_ccs_dean_drill_2011 | CCS          |                  167
+(1 row)
+
+          login           | non_ccs_applications 
+--------------------------+----------------------
+ tedw_ccs_dean_drill_2011 |                    0
+(1 row)
+
+          login           | source_access | staging_access | reject_access | governed_view_access 
+--------------------------+---------------+----------------+---------------+----------------------
+ tedw_ccs_dean_drill_2011 | f             | f              | f             | f
+(1 row)
+
+
+No governed-view access by default. Disposable future-grant safety test:
+GRANT
+ visible_accepted_facts | visible_accepted_view 
+------------------------+-----------------------
+                     68 |                    68
+(1 row)
+
+REVOKE
+PASS: owner saw 625; dean saw 167, all CCS; no source/staging/reject access; optional view grant respected RLS and was revoked.
