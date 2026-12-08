@@ -6,6 +6,15 @@ Everything your group needs to build this office's data mart is in this folder. 
 for your group, copy this folder into it, and work there. The data is practice data made for this course.
 It is not real student data.
 
+## Final project evidence
+
+- [Architecture and reviewed star schema](docs/09_architecture.md)
+- [Official CDC run, no-change rerun and closeout checks](evidence/closeout/README.md)
+- [Independent fresh-laptop rebuild transcript](evidence/07_fresh_rebuild.txt) and [final terminal screenshot](evidence/07_fresh_rebuild_pass.jpg). Chester tested commit `71f84ee` on the initial dataset. [PowerShell helper](tools/TEDW-Fresh-Rebuild.ps1).
+- [Query, RLS and recovery evidence](evidence/final_verification/) and [benchmark plans](evidence/04_performance_tuning.txt)
+
+The official change batch has already been applied to the team's working database. Follow the setup commands below only for a separate rebuild, not to replay file 02 on the completed warehouse.
+
 ## What you are given, and what you build
 
 | Given | Where |
@@ -36,7 +45,7 @@ psql -d tedw -f source/01_admissions_source.sql
 psql -d tedw
 ```
 
-Each file prints row counts when it finishes. To start over at any time: `dropdb tedw`, then run the commands again.
+Each file prints row counts when it finishes. To start over, use a new disposable database or container; do not drop the team's working `tedw`.
 
 **Rules for the source.** Schema `src` is the office's system. Read from it, never edit it by hand. Only the
 numbered files change it. Run each of them **once**, in order.

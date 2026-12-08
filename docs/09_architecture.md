@@ -1,6 +1,6 @@
 # Group 2 | Admissions and Scholarships
 
-**Design for review, not an as-built diagram.** ETL reviews joins, null handling and constraints; Query reviews the five questions and score bands. Do not apply source file 02 until the initial fact evidence is saved.
+[Star schema sent to Group 1](group2_star_schema_reviewed.png). The original review figure records the pre-critique state. The model below incorporates the applied-date rule tested during closeout. The official working database was not migrated during that test.
 
 ## Scope and architecture decision
 
@@ -12,8 +12,8 @@ We considered an Inmon-style normalized integration layer feeding reporting mart
 
 ## Grain and keys
 
-- `mart.fct_application`: one row per cleaned applicant ID, updated in place. Integer `application_key` PK; `uq_application_applicant UNIQUE (applicant_id)`. The admissions ID is a traceable identifier, not a student key.
-- `mart.fct_scholarship`: one row per cleaned student business ID per normalized academic term. Integer `scholarship_key` PK; `uq_scholarship_student_term UNIQUE (student_id, term_key)`. Keep cleaned `student_id` for this grain constraint and `scholarship_id` for traceability. A Type 2 key alone does not enforce business grain. Both grain columns in each constraint must be non-null.
+- `mart.fct_application`: one row per cleaned applicant ID, updated in place. Bigint `application_key` PK; `UNIQUE (applicant_id)`. `intake_year` is descriptive, not a grain component; this is not a cross-intake unique-person count. The admissions ID is a traceable identifier, not a student key.
+- `mart.fct_scholarship`: one row per cleaned student business ID per normalized academic term. Bigint `scholarship_fact_key` PK; `UNIQUE (student_id, term_key)`. Keep cleaned `student_id` for this grain constraint and `scholarship_id` for traceability. A Type 2 key alone does not enforce business grain. Every column in a business-grain constraint is non-null.
 
 ## Star diagram
 
@@ -22,28 +22,28 @@ We considered an Inmon-style normalized integration layer feeding reporting mart
 ```mermaid
 erDiagram
     DIM_DATE ||--o{ FCT_APPLICATION : applied_date_key
-    DIM_DATE o|--o{ FCT_APPLICATION : exam_date_key
-    DIM_DATE o|--o{ FCT_APPLICATION : result_date_key
-    DIM_DATE o|--o{ FCT_APPLICATION : confirmed_date_key
-    DIM_DATE o|--o{ FCT_APPLICATION : enrolled_date_key
+    DIM_DATE |o..o{ FCT_APPLICATION : exam_date_key
+    DIM_DATE |o..o{ FCT_APPLICATION : result_date_key
+    DIM_DATE |o..o{ FCT_APPLICATION : confirmed_date_key
+    DIM_DATE |o..o{ FCT_APPLICATION : enrolled_date_key
     DIM_COLLEGE ||--o{ DIM_PROGRAM : college_key
-    DIM_PROGRAM ||--o{ FCT_APPLICATION : applied_program_key
+    DIM_PROGRAM ||..o{ FCT_APPLICATION : program_key
     DIM_STUDENT ||--o{ FCT_APPLICATION : student_key
     DIM_FEEDER_SCHOOL ||--o{ DIM_APPLICANT_PROFILE : feeder_school_key
     DIM_APPLICANT_PROFILE ||--o{ FCT_APPLICATION : applicant_profile_key
     DIM_STUDENT ||--o{ FCT_SCHOLARSHIP : student_key
     DIM_TERM ||--o{ FCT_SCHOLARSHIP : term_key
     FCT_APPLICATION {
-        int application_key PK
+        bigint application_key PK
         text applicant_id UK
-        int intake_year
-        int exam_score
-        text result
+        smallint intake_year
+        smallint exam_score
+        text result_status
     }
     FCT_SCHOLARSHIP {
-        int scholarship_key PK
+        bigint scholarship_fact_key PK
         text student_id
-        text scholarship_id
+        text scholarship_id UK
         text grant_type
         numeric grant_percent
         text status
@@ -56,14 +56,14 @@ Resolve required references to **exactly one** row. Reject unresolved or ambiguo
 
 | Fact reference | Source and matching rule | Absent / invalid |
 |---|---|---|
-| Application `applied_program_key` | `upper(trim(applied_program))` to `shared.dim_program.program_code` case-insensitively; derive college from that program's `college_key` | Reject missing/unknown; do not use student's current program |
+| Application `program_key` (applied program) | `upper(trim(applied_program))` to `shared.dim_program.program_code` case-insensitively; derive college from that program's `college_key` | Reject missing/unknown; do not use student's current program |
 | Application date keys | Parse `applied_on`, `exam_on`, `result_on`, `confirmed_on`, `enrolled_on` using profiled formats, then match each to `dim_date.full_date`. Return its actual `date_key`. | Require applied date; blank later milestones → NULL. Reject malformed/unmapped populated dates and result before exam. |
 | Application `student_key` | Trim and uppercase `student_id`; enrolled applicants must match `^S[0-9]{7}$` and one `dim_student` version on `enrolled_on` | Not enrolled and no ID → -1. Enrolled but missing/unmatched ID → reject. Flag ID without enrollment for review; do not infer enrollment. |
 | Application `applicant_profile_key` | Canonicalize `feeder_school` via reviewed alias map to `dim_feeder_school.feeder_school_key`; band the validated integer `exam_score`; find/create unique `(feeder_school_key, score_band)` in `dim_applicant_profile` | Unknown school → reject pending mapping. Blank score → `NOT_YET_SCORED`; nonblank outside integer 1–100 → reject. Proposed descriptive bands: 1–59, 60–79, 80–100; not admissions thresholds. |
 | Scholarship `term_key` | Map observed `academic_term` spellings explicitly to `dim_term.term_code`, then take `term_key` | Reject absent/unmapped term; -1 would conceal a missing grain component |
 | Scholarship `student_key` | Normalize and validate ID as above. Use `dim_term.start_date` as the agreed term reference day (design convention, not an award timestamp). Match the student version on that day. | Reject if term has no start date or match count is not one |
 
-For both student lookups use `student_id = cleaned_id AND valid_from <= reference_day AND reference_day < valid_to`, **not** `is_current`. For dates, calculate elapsed calendar days by subtracting actual dates, not integer date keys. Store or expose `days_applied_to_exam`, `days_exam_to_result`, `days_result_to_confirmed`, `days_confirmed_to_enrolled`; return NULL when either endpoint is missing. Derive `is_accepted` from `result = 'ACCEPTED'` and `is_enrolled` from a populated enrollment milestone (each yields 1 or 0). A valid admissions decision of `REJECTED` is not an ETL reject.
+For both student lookups use `student_id = cleaned_id AND valid_from <= reference_day AND reference_day < valid_to`, **not** `is_current`. For dates, calculate elapsed calendar days by subtracting actual dates, not integer date keys. Store or expose `days_applied_to_exam`, `days_exam_to_result`, `days_result_to_confirmed`, `days_confirmed_to_enrolled`; return NULL when either endpoint is missing. Derive `is_accepted` from `result = 'ACCEPTED'` and `is_enrolled` from a populated enrollment milestone (both are boolean). A valid admissions decision of `REJECTED` is not an ETL reject.
 
 ## Attribute change policy
 
@@ -87,4 +87,4 @@ To extend the profile, add the new attribute to the dimension, define a value fo
 
 ## Handoff
 
-ETL can stage immediately. Finalize facts after review of this contract and `02_bus_matrix.md`. Query confirms proposed bands and metric definitions. Steward saves before/after evidence for `AP20260035` only after the initial mart load. Send the reviewed diagram to Group 1 via Canvas; obtain Group 3's model for our five-sentence critique.
+The completed initial load, change batch and no-change rerun are recorded in [the closeout index](../evidence/closeout/README.md). Following Group 1's review, a blank applied date is rejected in cleaning, and new fact tables require `applied_date_key`. Later milestones remain nullable; use left joins to keep applicants without those milestones. For existing deployments, `sql/steward/06_require_applied_date.sql` is a separate migration; do not replay source files to apply it.
